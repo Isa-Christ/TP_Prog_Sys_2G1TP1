@@ -5,7 +5,7 @@
 #include <sys/wait.h>
 
 #define WELCOME_MESSAGE "Bienvenue dans le Shell ENSEA.\n Pour quitter, tapez 'exit'.\n"
-#define PROMPT "enseash %"
+#define PROMPT "enseash % "
 #define MAX_MESSAGE_SIZE 1024
 #define MAX_COMMAND_SIZE 512
 #define MIN_COMMAND_SIZE 1
