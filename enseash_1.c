@@ -2,7 +2,7 @@
 #include <unistd.h>
 #include <string.h>
 
-#define WELCOME_MESSAGE "Bienvenue dans le Shell ENSEA.\n Pour quitter, tapez 'exit'."
+#define WELCOME_MESSAGE "Bienvenue dans le Shell ENSEA.\n Pour quitter, tapez 'exit'.\n"
 #define PROMPT "enseash %"
 #define LEN_MAX 256
 
