@@ -1,279 +1,129 @@
 # TP de programmation système : mini-shell ENSEASH
 
-## Informations
+## Objectif
 
-- **Projet :** TP_Prog_Sys_2G1TP1
-- **Objectif :** réaliser progressivement un mini-shell Unix nommé `enseash`
-- **Langage :** C
-- **Fonctions principales étudiées :** `write`, `read`, `fork`, `execlp`, `wait`, `exit`
+Ce TP consiste à réaliser progressivement un mini-shell Unix en langage C.
+Chaque fichier `enseash_N.c` représente une étape supplémentaire du projet.
 
-## Organisation du projet
+Les principaux appels système utilisés sont `write`, `read`, `fork`, `execlp`, `execvp`, `wait`, `open` et `dup2`.
 
-| Fichier | Fonction réalisée |
+## Organisation
+
+| Fichier | Fonction |
 |---|---|
-| `enseash_1.c` | Affichage du message de bienvenue et de l'invite |
-| `enseash_2.c` | Lecture d'une commande, création d'un processus fils et attente du fils |
-| `enseash_3.c` | Ajout de la commande `exit` et de l'affichage du message de fin |
-| `enseash_4.c` | Affichage du code de retour ou du signal ayant termine la commande precedente |
-| `enseash_5.c` | Affichage du code de retour ou du signal, ainsi que du temps d'execution en millisecondes |
-| `enseash_1`, `enseash_2`, `enseash_3`, `enseash_4`, `enseash_5` | Executables correspondants |
+| `enseash_1.c` | Affiche le message d'accueil et l'invite |
+| `enseash_2.c` | Lit une commande et l'exécute dans un processus fils |
+| `enseash_3.c` | Ajoute la commande `exit` |
+| `enseash_4.c` | Affiche le code de retour ou le signal de la commande précédente |
+| `enseash_5.c` | Affiche aussi la durée d'exécution |
+| `enseash_6.c` | Permet d'utiliser une commande avec plusieurs arguments |
+| `enseash_7.c` | Ajoute les redirections d'entrée `<` et de sortie `>` |
 
-## Partie 1 : affichage du message d'accueil
-
-### Travail réalisé
-
-Le programme affiche successivement :
-
-```text
-Bienvenue dans le Shell ENSEA.
- Pour quitter, tapez 'exit'.
-enseash %
-```
-
-L'affichage est effectue avec l'appel systeme `write`, et non avec `printf`. La fonction `write_string` utilise `strnlen` pour determiner la longueur maximale de la chaine puis ecrit cette longueur sur la sortie standard (`STDOUT_FILENO`).
-
-### Appels systeme utilises
-
-- `write(STDOUT_FILENO, message, length)` : affiche un message sur le terminal.
-- `strnlen(message, MAX_MESSAGE_SIZE)` : calcule la longueur de la chaine sans dépasser la taille maximale autorisee.
-
-### Compilation et execution
+Les programmes peuvent être compilés et exécutés avec les commandes suivantes :
 
 ```sh
-gcc -Wall -Wextra enseash_1.c -o enseash_1
-./enseash_1
+gcc -Wall -Wextra enseash_N.c -o enseash_N
+./enseash_N
 ```
 
-Ce premier programme ne boucle pas encore : il affiche l'accueil et l'invite, puis se termine.
+Il faut remplacer `N` par le numéro de la partie à tester, de 1 à 7.
 
-## Partie 2 : execution d'une commande simple
+## Partie 1 : message d'accueil
 
-### Travail realise
+Le premier programme affiche le message de bienvenue et l'invite `enseash % `.
+L'affichage est réalisé avec l'appel système `write`.
 
-Dans cette etape, le programme devient interactif.
+## Partie 2 : exécution d'une commande
 
-1. Il affiche le message de bienvenue.
-2. Il affiche l'invite `enseash % `.
-3. Il lit une commande saisie au clavier.
-4. Il supprime le caractere `\n` final.
-5. Il crée un nouveau processus avec `fork`.
-6. Le processus fils execute la commande avec `execlp`.
-7. Le processus parent attend la fin du fils avec `wait`.
-8. Le shell revient a l'invite pour la commande suivante.
+Le shell lit la commande saisie avec `read`, puis utilise `fork` pour créer un processus fils.
+Le fils exécute la commande avec `execlp`, tandis que le père attend sa terminaison avec `wait`.
 
-### Lecture de la commande
+Si la commande n'existe pas, le fils affiche `command not found`.
 
-La fonction `read_command` utilise l'appel systeme `read` sur `STDIN_FILENO`. Elle ecrit au maximum `MAX_COMMAND_SIZE - 1` caracteres dans le tableau `command`, puis ajoute le caractere de fin de chaine `'\0'`.
-
-Si la saisie se termine par une touche Entrée, le caractère `'\n'` est remplacé par `'\0'`.
-
-### Création et execution du processus
-
-`fork` crée une copie du processus shell :
-
-- si le resultat vaut `-1`, la création du processus a echoue ;
-- si le resultat vaut `0`, nous sommes dans le processus fils ;
-- sinon, nous sommes dans le processus parent.
-
-Le fils lance la commande avec :
-
-```c
-execlp(command, command, NULL);
-```
-
-`execlp` recherche automatiquement l'executable dans les répertoires indiqués par la variable d'environnement `PATH`. Si elle échoue, le fils affiche `command not found` puis retourne avec le code d'échec `EXIT_FAILURE`.
-
-Le parent appelle `wait(&status)` afin d'attendre la terminaison du processus fils avant d'afficher de nouveau l'invite.
-
-### Exemples
+Exemple :
 
 ```text
-enseash % date
-...
-enseash % ls
-...
-enseash % commandeinconnue
+enseash % cfdsjlf
 command not found
-enseash % 
 ```
 
-Une saisie vide ne lance aucun processus : elle affiche simplement une nouvelle invite.
+## Partie 3 : quitter le shell
 
-### Compilation et execution
+Lorsque l'utilisateur saisit `exit`, le programme affiche `Bye Bye, Come again later ...` et se termine.
+La terminaison par `Ctrl+D` affiche également ce message.
 
-```sh
-gcc -Wall -Wextra enseash_2.c -o enseash_2
-./enseash_2
-```
+## Partie 4 : code de retour et signal
 
-La saisie est interrompue par EOF avec `Ctrl+D`.
-
-## Partie 3 : sortie propre du shell
-
-### Travail réalisé
-
-La troisième version ajoute la reconnaissance de la commande `exit`.
-
-Si l'utilisateur saisit exactement `exit`, le shell affiche :
-
-```text
-Bye Bye ...
-```
-
-Puis il retourne de la fonction `main` avec le code de retour `0`.
-
-Le même message est également affiché lorsque la saisie se termine avec EOF (`Ctrl+D`) ou lorsqu'une entrée vide est reçue en fin de flux.
-
-### Exemples
-
-```text
-enseash % exit
-Bye Bye ...
-```
-
-```text
-enseash % 
-Bye Bye ...
-```
-
-### Compilation et execution
-
-```sh
-gcc -Wall -Wextra enseash_3.c -o enseash_3
-./enseash_3
-```
-
-## Partie 4 : information sur la terminaison de la commande
-
-### Travail realise
-
-La quatrième version conserve une variable `last_status` contenant l'état du dernier processus execute.
-
-Avant chaque nouvelle saisie, la fonction `display_prompt` analyse cet état avec les macros suivantes :
-
-- `WIFEXITED(status)` : indique que le processus s'est termine normalement ;
-- `WEXITSTATUS(status)` : donne son code de retour ;
-- `WIFSIGNALED(status)` : indique que le processus a été termine par un signal ;
-- `WTERMSIG(status)` : donne le numéro du signal.
-
-Après la première commande, l'invite indique donc comment la commande précédente s'est terminée :
+Après chaque commande, l'invite indique son état de terminaison :
 
 ```text
 enseash [exit:0] %
 enseash [sign:9] %
 ```
 
-Avant toute première commande, l'état initial `NO_COMMAND_RUN_YET` vaut `-1` et l'invite reste `enseash % `.
+Les fonctions `WIFEXITED`, `WEXITSTATUS`, `WIFSIGNALED` et `WTERMSIG` permettent respectivement de distinguer une terminaison normale d'une terminaison par signal et d'obtenir sa valeur.
 
-### Gestion des sorties
+## Partie 5 : temps d'exécution
 
-`execute_command` attend maintenant le processus fils et retourne la variable `status` remplie par `wait`. La fonction `display_prompt` utilise ensuite cette valeur pour construire l'invite avec `snprintf`.
+Cette version mesure la durée de chaque commande avec `clock_gettime(CLOCK_MONOTONIC)`. On calcule la différence de temps entre le alncement du processus fils et son arrêt et on convertit le résultat en millisecondes.
 
-Les erreurs de création de processus sont écrites sur la sortie d'erreur standard (`STDERR_FILENO`). Une commande inconnue est également affichée sur cette sortie.
-
-### Exemples
-
-```text
-enseash % ls
-enseash [exit:0] %
-enseash [exit:0] % sleep 1
-enseash [exit:0] %
-enseash [exit:0] % kill -9 $$
-enseash [sign:9] %
-```
-
-### Compilation et execution
-
-```sh
-gcc -Wall -Wextra enseash_4.c -o enseash_4
-./enseash_4
-```
-
-## Partie 5 : affichage du temps d'execution
-
-### Travail realise
-
-La cinquième version complète l'invite avec la durée d'exécution de la commande précédente.
-
-Avant `fork`, le programme relève l'heure dans `start` grâce à `clock_gettime(CLOCK_MONOTONIC, &start)`. Après `wait`, il relève une seconde valeur dans `end`. La fonction `process_delay` calcule ensuite l'écart en millisecondes :
-
-```c
-(end.tv_sec - start.tv_sec) * 1000
-+ (end.tv_nsec - start.tv_nsec) / 1000000
-```
-
-Cette durée est mesurée avec l'horloge monotone `CLOCK_MONOTONIC`, qui ne dépend pas d'un changement d'heure du système.
-
-### Nouveau format de l'invite
-
-Si la commande précédente s'est terminée normalement :
+Le résultat est affiché en millisecondes dans l'invite :
 
 ```text
 enseash [exit:0|25ms] %
-```
-
-Si elle a été interrompue par un signal :
-
-```text
 enseash [sign:9|3ms] %
 ```
 
-La première invite reste sans information :
+## Partie 6 : arguments
+
+La ligne saisie est découpée en mots avec `strtok`.
+La commande et ses arguments sont placés dans un tableau `argv`, puis exécutés avec `execvp`.
+
+Exemple :
 
 ```text
-enseash %
+enseash % ls -l
+enseash [exit:0|2ms] %
 ```
 
-### Exécution de la commande
+## Partie 7 : redirections
 
-La fonction `execute_command` reçoit désormais un pointeur `duration_ms`. Elle remplit ce pointeur après l'attente du processus fils puis retourne son état.
+Cette version recherche les opérateurs `<` et `>` dans la ligne de commande.
 
-La fonction `display_prompt` reçoit à son tour `status` et `delay`, puis construit le texte final avec `snprintf`.
+- `< fichier` redirige l'entrée standard ;
+- `> fichier` redirige la sortie standard.
 
-### Exemple
+Dans le processus fils, les fichiers sont ouverts avec `open`, puis associés aux flux avec `dup2`.
+Les erreurs sont écrites sur `STDERR_FILENO`.
+
+Exemples :
 
 ```text
-enseash % sleep 1
-enseash [exit:0|1001ms] % ls
-enseash [exit:0|2ms] % commandeinconnue
-command not found
-enseash [exit:1|1ms] % exit
-Bye Bye, Come again next time  ...
+wc -l < texte.txt
+ls -l > resultat.txt
 ```
 
-### Compilation et execution
+Une syntaxe comme `wc -l <` ou `ls -l >` est considérée comme invalide et retourne un message d'erreur à l'utilisateur car le fichier d'écriture ou de lecture n'est pas spécifiée.
 
-```sh
-gcc -Wall -Wextra enseash_5.c -o enseash_5
-./enseash_5
-```
+## Limites
 
-## Comparaison des trois étapes
+Le shell ne gère pas les pipes, les redirections `>>`, les expressions logiques, l'historique des commandes ou l'expansion des variables.
+Les fichiers 1 à 6 permettent déjà de tester les commandes simples, les arguments, le code de retour, le signal et la durée d'exécution.
 
-| Etape | Boucle principale | Lecture | Fork / exec | Sortie |
-|---|---|---|---|---|
-| 1 | Non | Non | Non | Fin automatique |
-| 2 | Oui | Oui | Oui | EOF |
-| 3 | Oui | Oui | Oui | `exit` ou EOF |
-| 4 | Oui | Oui | Oui | Code de retour ou signal dans l'invite |
-| 5 | Oui | Oui | Oui | Code de retour, signal et durée dans l'invite |
+## Documentation
 
-## Limites actuelles
-
-- Une commande ne prend pas encore en charge les arguments séparés par des espaces.
-- Les caractères tels que `<`, `>`, `|`, `&&` ou `;` ne sont pas interprétés.
-- Aucun historique de commandes n'est implemente.
-- Les informations de terminaison sont affichées dans les parties 4 et 5, mais ces versions ne prennent pas en charge les arguments séparés par des espaces.
-- Les noms de fonctions, de constantes et les commentaires peuvent être améliorés dans une éventuelle version suivante.
+- [man 2 write](https://man7.org/linux/man-pages/man2/write.2.html)
+- [man 2 read](https://man7.org/linux/man-pages/man2/read.2.html)
+- [man 2 fork](https://man7.org/linux/man-pages/man2/fork.2.html)
+- [man 2 wait](https://man7.org/linux/man-pages/man2/wait.2.html)
+- [man 3 execlp](https://man7.org/linux/man-pages/man3/execl.3.html)
+- [man 3 execvp](https://man7.org/linux/man-pages/man3/exec.3.html)
+- [man 3 strtok](https://man7.org/linux/man-pages/man3/strtok.3.html)
+- [man 2 clock_gettime](https://man7.org/linux/man-pages/man2/clock_gettime.2.html)
+- [man 2 open](https://man7.org/linux/man-pages/man2/open.2.html)
+- [man 2 dup2](https://man7.org/linux/man-pages/man2/dup.2.html)
+- [Documentation POSIX](https://pubs.opengroup.org/onlinepubs/9799919799/)
 
 ## Conclusion
 
-Ce TP met en oeuvre les mécanismes de base d'un shell Unix :
-
-- communication avec le terminal grâce aux appels système `read` et `write` ;
-- création de processus grâce à `fork` ;
-- remplacement du programme du processus fils grâce à `execlp` ;
-- synchronisation du parent avec l'enfant grâce à `wait` ;
-- analyse de la terminaison normale ou signalée avec `WIFEXITED`, `WEXITSTATUS`, `WIFSIGNALED` et `WTERMSIG` ;
-- mesure du temps d'exécution avec `clock_gettime` ;
-- gestion d'une boucle interactive et sortie propre avec `exit` ou EOF.
+Ce TP a permis de mettre en pratique `fork`, `exec`, `wait`, `read`, `write`, la gestion des signaux et des codes de retour, ainsi que les principales étapes de la création d'un shell.
