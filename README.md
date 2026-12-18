@@ -14,7 +14,9 @@
 | `enseash_1.c` | Affichage du message de bienvenue et de l'invite |
 | `enseash_2.c` | Lecture d'une commande, création d'un processus fils et attente du fils |
 | `enseash_3.c` | Ajout de la commande `exit` et de l'affichage du message de fin |
-| `enseash_1`, `enseash_2`, `enseash_3` | Executables correspondants |
+| `enseash_4.c` | Affichage du code de retour ou du signal ayant termine la commande precedente |
+| `enseash_5.c` | Affichage du code de retour ou du signal, ainsi que du temps d'execution en millisecondes |
+| `enseash_1`, `enseash_2`, `enseash_3`, `enseash_4`, `enseash_5` | Executables correspondants |
 
 ## Partie 1 : affichage du message d'accueil
 
@@ -141,6 +143,111 @@ gcc -Wall -Wextra enseash_3.c -o enseash_3
 ./enseash_3
 ```
 
+## Partie 4 : information sur la terminaison de la commande
+
+### Travail realise
+
+La quatrième version conserve une variable `last_status` contenant l'état du dernier processus execute.
+
+Avant chaque nouvelle saisie, la fonction `display_prompt` analyse cet état avec les macros suivantes :
+
+- `WIFEXITED(status)` : indique que le processus s'est termine normalement ;
+- `WEXITSTATUS(status)` : donne son code de retour ;
+- `WIFSIGNALED(status)` : indique que le processus a été termine par un signal ;
+- `WTERMSIG(status)` : donne le numéro du signal.
+
+Après la première commande, l'invite indique donc comment la commande précédente s'est terminée :
+
+```text
+enseash [exit:0] %
+enseash [sign:9] %
+```
+
+Avant toute première commande, l'état initial `NO_COMMAND_RUN_YET` vaut `-1` et l'invite reste `enseash % `.
+
+### Gestion des sorties
+
+`execute_command` attend maintenant le processus fils et retourne la variable `status` remplie par `wait`. La fonction `display_prompt` utilise ensuite cette valeur pour construire l'invite avec `snprintf`.
+
+Les erreurs de création de processus sont écrites sur la sortie d'erreur standard (`STDERR_FILENO`). Une commande inconnue est également affichée sur cette sortie.
+
+### Exemples
+
+```text
+enseash % ls
+enseash [exit:0] %
+enseash [exit:0] % sleep 1
+enseash [exit:0] %
+enseash [exit:0] % kill -9 $$
+enseash [sign:9] %
+```
+
+### Compilation et execution
+
+```sh
+gcc -Wall -Wextra enseash_4.c -o enseash_4
+./enseash_4
+```
+
+## Partie 5 : affichage du temps d'execution
+
+### Travail realise
+
+La cinquième version complète l'invite avec la durée d'exécution de la commande précédente.
+
+Avant `fork`, le programme relève l'heure dans `start` grâce à `clock_gettime(CLOCK_MONOTONIC, &start)`. Après `wait`, il relève une seconde valeur dans `end`. La fonction `process_delay` calcule ensuite l'écart en millisecondes :
+
+```c
+(end.tv_sec - start.tv_sec) * 1000
++ (end.tv_nsec - start.tv_nsec) / 1000000
+```
+
+Cette durée est mesurée avec l'horloge monotone `CLOCK_MONOTONIC`, qui ne dépend pas d'un changement d'heure du système.
+
+### Nouveau format de l'invite
+
+Si la commande précédente s'est terminée normalement :
+
+```text
+enseash [exit:0|25ms] %
+```
+
+Si elle a été interrompue par un signal :
+
+```text
+enseash [sign:9|3ms] %
+```
+
+La première invite reste sans information :
+
+```text
+enseash %
+```
+
+### Exécution de la commande
+
+La fonction `execute_command` reçoit désormais un pointeur `duration_ms`. Elle remplit ce pointeur après l'attente du processus fils puis retourne son état.
+
+La fonction `display_prompt` reçoit à son tour `status` et `delay`, puis construit le texte final avec `snprintf`.
+
+### Exemple
+
+```text
+enseash % sleep 1
+enseash [exit:0|1001ms] % ls
+enseash [exit:0|2ms] % commandeinconnue
+command not found
+enseash [exit:1|1ms] % exit
+Bye Bye, Come again next time  ...
+```
+
+### Compilation et execution
+
+```sh
+gcc -Wall -Wextra enseash_5.c -o enseash_5
+./enseash_5
+```
+
 ## Comparaison des trois étapes
 
 | Etape | Boucle principale | Lecture | Fork / exec | Sortie |
@@ -148,13 +255,15 @@ gcc -Wall -Wextra enseash_3.c -o enseash_3
 | 1 | Non | Non | Non | Fin automatique |
 | 2 | Oui | Oui | Oui | EOF |
 | 3 | Oui | Oui | Oui | `exit` ou EOF |
+| 4 | Oui | Oui | Oui | Code de retour ou signal dans l'invite |
+| 5 | Oui | Oui | Oui | Code de retour, signal et durée dans l'invite |
 
 ## Limites actuelles
 
 - Une commande ne prend pas encore en charge les arguments séparés par des espaces.
 - Les caractères tels que `<`, `>`, `|`, `&&` ou `;` ne sont pas interprétés.
 - Aucun historique de commandes n'est implemente.
-- Le code d'état du processus fils n'est pas encore affiche dans l'invite.
+- Les informations de terminaison sont affichées dans les parties 4 et 5, mais ces versions ne prennent pas en charge les arguments séparés par des espaces.
 - Les noms de fonctions, de constantes et les commentaires peuvent être améliorés dans une éventuelle version suivante.
 
 ## Conclusion
@@ -165,4 +274,6 @@ Ce TP met en oeuvre les mécanismes de base d'un shell Unix :
 - création de processus grâce à `fork` ;
 - remplacement du programme du processus fils grâce à `execlp` ;
 - synchronisation du parent avec l'enfant grâce à `wait` ;
+- analyse de la terminaison normale ou signalée avec `WIFEXITED`, `WEXITSTATUS`, `WIFSIGNALED` et `WTERMSIG` ;
+- mesure du temps d'exécution avec `clock_gettime` ;
 - gestion d'une boucle interactive et sortie propre avec `exit` ou EOF.

@@ -52,6 +52,7 @@ ssize_t read_command(char *command) {
     return bytes_read;
 }
 
+/*this fucntion take the start and end time of the process and compute the duration*/
 long process_delay (struct timespec start, struct timespec end){
 
     return (end.tv_sec - start.tv_sec)*FACTOR_S_TO_MS + (end.tv_nsec - start.tv_nsec)/FACTOR_MS_TO_NS;
