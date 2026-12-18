@@ -93,6 +93,6 @@ int main (void){
         execute_command(command);   
     }
     
-
+    write_string(BYE_MESSAGE);
     return 0;
 }
